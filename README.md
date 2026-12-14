@@ -265,6 +265,3 @@ described in [SECURITY.md](SECURITY.md).
 
 [GNU General Public License, version 3](LICENSE). You may use, change and share Portreeve,
 and anything built from it has to be shared under the same licence.
-
-Companies that want to use Portreeve's code under other terms can get a commercial licence:
-get in touch through [GitHub](https://github.com/mVabo).

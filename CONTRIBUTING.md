@@ -43,8 +43,7 @@ You need Rust 1.100 or newer (`rustup update stable`) and a container engine to 
 - New options belong in `src/config.rs` with a default that keeps current behaviour.
 
 By contributing you agree that your contribution is licensed under the
-[GNU General Public License, version 3](LICENSE), the same licence as the project, and that
-the project's owner may also offer it under other licence terms, such as a commercial licence.
+[GNU General Public License, version 3](LICENSE), the same licence as the project.
 
 ## Releasing
 
