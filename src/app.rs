@@ -399,7 +399,7 @@ impl Portreeve {
             cx.new(|cx| InputState::new(window, cx).placeholder("Pull image, e.g. nginx:alpine"));
         let host_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(if cfg!(windows) {
-                "npipe:////./pipe/name or tcp://host:2375"
+                "npipe:////./pipe/name, wsl://distribution or tcp://host:2375"
             } else {
                 "unix:///path/docker.sock or tcp://host:2375"
             })
@@ -671,6 +671,14 @@ impl Portreeve {
     pub fn docker(&self) -> Option<bollard::Docker> {
         match &self.conn {
             ConnState::Connected(c) => Some(c.docker.clone()),
+            _ => None,
+        }
+    }
+
+    /// The WSL distribution the connected engine runs in, if it does.
+    pub fn connected_distro(&self) -> Option<&str> {
+        match &self.conn {
+            ConnState::Connected(c) => crate::wsl::distro(&c.info.endpoint),
             _ => None,
         }
     }
@@ -1828,6 +1836,9 @@ impl Portreeve {
             if plan == Plan::NeedsHomebrew {
                 cx.open_url("https://brew.sh");
             }
+            if plan == Plan::NeedsWsl {
+                cx.open_url("https://learn.microsoft.com/windows/wsl/install");
+            }
             self.install = Some(Install {
                 lines: Vec::new(),
                 running: false,
@@ -1839,6 +1850,23 @@ impl Portreeve {
         }
         let commands = install::commands(plan).join("  ·  ");
         let (title, description, ok) = match plan {
+            Plan::WslSetup => (
+                "Set up Docker Engine in WSL?",
+                format!(
+                    "Portreeve creates a small WSL distribution of its own, named {}, and installs Docker Engine in it, so that Docker Desktop is not needed. \
+                     This downloads Alpine Linux and its docker packages and takes a minute or two. The steps: {commands}",
+                    crate::wsl::DISTRO
+                ),
+                "Set up",
+            ),
+            Plan::WslStart => (
+                "Start the WSL engine?",
+                format!(
+                    "This starts Docker Engine in the {} distribution. It keeps running when Portreeve is closed, until it is stopped in Settings. It runs: {commands}",
+                    crate::wsl::DISTRO
+                ),
+                "Start",
+            ),
             Plan::Install | Plan::InstallBinaries => (
                 "Install Colima?",
                 format!(
@@ -1911,21 +1939,91 @@ impl Portreeve {
                 install.running = false;
                 match result {
                     Ok(()) => {
-                        window.push_notification(Notification::success("Colima is running"), cx);
+                        window.push_notification(
+                            Notification::success(if cfg!(windows) {
+                                "The WSL engine is running"
+                            } else {
+                                "Colima is running"
+                            }),
+                            cx,
+                        );
                         let docker = this
                             .cfg
                             .engines
                             .iter()
-                            .find(|e| e.kind == engine::EngineKind::Colima && e.host.is_none())
+                            .find(|e| e.kind == crate::install::KIND && e.host.is_none())
                             .map(|e| e.name.clone());
                         this.connect(docker, false, window, cx);
                     }
                     Err(err) => {
                         install.error = Some(format!("{err:#}").into());
                         window.push_notification(
-                            Notification::error("Colima setup failed — see Settings for details"),
+                            Notification::error(if cfg!(windows) {
+                                "Setting up the WSL engine failed — see Settings for details"
+                            } else {
+                                "Colima setup failed — see Settings for details"
+                            }),
                             cx,
                         );
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Asks before stopping the engine in WSL, since its containers stop with it.
+    pub fn request_stop_engine(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.install.as_ref().is_some_and(|i| i.running) {
+            return;
+        }
+        let weak = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, cx| {
+            let weak = weak.clone();
+            alert
+                .bg(cx.theme().popover)
+                .title("Stop the WSL engine?")
+                .description(
+                    "Its running containers are stopped; containers, images and volumes are kept. \
+                     Start it again from Settings.",
+                )
+                .show_cancel(true)
+                .ok_text("Stop")
+                .on_ok(move |_, window, cx| {
+                    weak.update(cx, |this, cx| this.stop_engine(window, cx))
+                        .ok();
+                    true
+                })
+        });
+    }
+
+    fn stop_engine(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.install = Some(Install {
+            lines: vec!["Stopping Docker Engine…".into()],
+            running: true,
+            error: None,
+        });
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = io(crate::wsl::stop()).await;
+            this.update_in(cx, |this, window, cx| {
+                match result {
+                    Ok(()) => {
+                        this.install = None;
+                        window.push_notification(
+                            Notification::success("The WSL engine is stopped"),
+                            cx,
+                        );
+                        // Notice now, rather than at the next refresh.
+                        this.connect(None, true, window, cx);
+                    }
+                    Err(err) => {
+                        if let Some(install) = &mut this.install {
+                            install.running = false;
+                            install.error = Some(format!("{err:#}").into());
+                        }
                     }
                 }
                 cx.notify();

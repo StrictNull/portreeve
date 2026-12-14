@@ -16,11 +16,13 @@ mod project;
 mod shell;
 mod shots;
 mod spec;
+mod stdio;
 mod terminal;
 mod topology;
 mod tray;
 mod update;
 mod util;
+mod wsl;
 
 use app::*;
 use gpui_kit::component::TitleBar;

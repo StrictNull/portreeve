@@ -38,6 +38,8 @@ pub enum EngineKind {
     Colima,
     /// An engine on another machine, reached over SSH or TCP.
     Remote,
+    /// Docker Engine inside a WSL distribution that Portreeve keeps, on Windows.
+    Wsl,
 }
 
 impl EngineKind {
@@ -47,6 +49,7 @@ impl EngineKind {
             EngineKind::Moby => "Moby",
             EngineKind::Colima => "Colima",
             EngineKind::Remote => "Remote",
+            EngineKind::Wsl => "WSL",
         }
     }
 }
@@ -97,6 +100,10 @@ fn pipe_exists(path: &str) -> bool {
 fn present(endpoint: &str) -> Option<bool> {
     if let Some(path) = endpoint.strip_prefix("unix://") {
         Some(std::path::Path::new(path).exists())
+    } else if let Some(distro) = crate::wsl::distro(endpoint) {
+        // Portreeve's own distribution leaves a disk behind; others are asked
+        // when connecting.
+        (distro == crate::wsl::DISTRO).then(crate::wsl::installed)
     } else {
         endpoint.strip_prefix("npipe://").map(pipe_exists)
     }
@@ -129,6 +136,11 @@ impl EngineProfile {
             }
             // A remote engine is only ever its configured host.
             EngineKind::Remote => {}
+            // WSL is part of Windows.
+            EngineKind::Wsl if cfg!(windows) => {
+                out.push(crate::wsl::endpoint(crate::wsl::DISTRO));
+            }
+            EngineKind::Wsl => {}
             // Colima does not run on Windows.
             EngineKind::Colima if cfg!(windows) => {}
             EngineKind::Colima => {
@@ -221,6 +233,14 @@ fn open(endpoint: &str, cert_path: Option<&str>) -> Result<Docker> {
             bail!("{endpoint} is a named pipe, which only Windows has");
         }
         open_local(endpoint)
+    } else if endpoint.starts_with("wsl://") {
+        if !cfg!(windows) {
+            bail!("{endpoint} is a WSL distribution, which only Windows has");
+        }
+        match crate::wsl::distro(endpoint) {
+            Some(distro) => crate::wsl::client(distro),
+            None => bail!("{endpoint} should be wsl:// and the name of a distribution"),
+        }
     } else if endpoint.starts_with("ssh://") {
         // Uses the system ssh, so keys, agent and ~/.ssh/config apply as usual.
         #[cfg(unix)]
@@ -251,7 +271,7 @@ fn open(endpoint: &str, cert_path: Option<&str>) -> Result<Docker> {
     } else if endpoint.starts_with('/') && cfg!(unix) {
         open_local(endpoint)
     } else if cfg!(windows) {
-        bail!("unsupported endpoint {endpoint} (use npipe:// or tcp://)")
+        bail!("unsupported endpoint {endpoint} (use npipe://, wsl:// or tcp://)")
     } else {
         bail!("unsupported endpoint {endpoint} (use unix://, ssh:// or tcp://)")
     }
@@ -259,8 +279,21 @@ fn open(endpoint: &str, cert_path: Option<&str>) -> Result<Docker> {
 
 /// The engine that tests may create and remove things on, if one is named:
 /// `PORTREEVE_TEST_ENGINE=tcp://127.0.0.1:23751 cargo test -- --ignored`.
+/// `PORTREEVE_TEST_DIAL="docker system dial-stdio"` reaches it through that
+/// command instead, the way an engine in WSL is reached.
 #[cfg(test)]
 pub fn test_engine() -> Docker {
+    if let Ok(line) = std::env::var("PORTREEVE_TEST_DIAL") {
+        let mut words = line.split_whitespace();
+        let program = words.next().expect("a command in PORTREEVE_TEST_DIAL");
+        let docker = crate::stdio::connect(crate::stdio::Dial::new(program, words))
+            .expect("a client for the test engine");
+        // Settle on a version the engine knows, from wherever this is called.
+        return std::thread::spawn(move || RT.block_on(docker.negotiate_version()))
+            .join()
+            .expect("the thread that asks")
+            .expect("the test engine's version");
+    }
     let host = std::env::var("PORTREEVE_TEST_ENGINE")
         .expect("set PORTREEVE_TEST_ENGINE to an engine that tests may use");
     open(&host, None).expect("the test engine's address")
@@ -270,6 +303,14 @@ pub async fn connect(profile: EngineProfile) -> Result<Connection> {
     let candidates = profile.candidates();
     if cfg!(windows) && profile.kind == EngineKind::Colima && candidates.is_empty() {
         bail!("Colima does not run on Windows");
+    }
+    if profile.kind == EngineKind::Wsl && profile.host.is_none() {
+        if !cfg!(windows) {
+            bail!("WSL is part of Windows");
+        }
+        if !profile.looks_available() {
+            bail!("not set up yet (Settings can do that)");
+        }
     }
     if !profile.looks_available() {
         bail!(
@@ -284,6 +325,12 @@ pub async fn connect(profile: EngineProfile) -> Result<Connection> {
             continue;
         }
         let attempt = async {
+            if let Some(distro) = crate::wsl::distro(&endpoint) {
+                // Connecting would start the distribution, and to no end.
+                if cfg!(windows) && !crate::wsl::running(distro).await {
+                    bail!("not running (the {distro} distribution is stopped)");
+                }
+            }
             let docker = open(&endpoint, profile.cert_path.as_deref())?;
             let docker = tokio::time::timeout(
                 // Remote links need longer than a local socket.

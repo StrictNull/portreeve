@@ -1,7 +1,8 @@
 # Engines
 
 Portreeve talks to Docker Engine, Moby (Rancher Desktop), Colima and remote engines over the
-Docker Engine API, and can run several of them side by side.
+Docker Engine API, and can run several of them side by side. If you have no engine yet, it sets
+one up: [Colima](#colima) on macOS and Linux, [Docker Engine in WSL](#windows) on Windows.
 
 ## How engines are found
 
@@ -21,7 +22,7 @@ find the socket itself.
 ```toml
 [[engine]]
 name = "Docker Engine"
-kind = "docker"            # or "moby" / "colima" / "remote"
+kind = "docker"            # or "moby" / "colima" / "wsl" / "remote"
 # host = "unix:///var/run/docker.sock"   # omit to auto-discover
 ```
 
@@ -54,8 +55,49 @@ untouched.
 
 ## Windows
 
-Docker Desktop and Rancher Desktop both serve the named pipe
-`npipe:////./pipe/docker_engine`, which the "Docker Engine" profile finds on its own.
+### Docker Engine in WSL
+
+Docker Desktop is not needed. Settings → Engines offers to set up an engine in WSL, and shows
+each step before it runs:
+
+- It downloads Alpine Linux from `dl-cdn.alpinelinux.org`, checks it against Alpine's
+  checksum, and imports it as a WSL distribution named `portreeve`, kept in
+  `%LOCALAPPDATA%\Portreeve\engine`.
+- It installs Alpine's `docker` and `docker-cli-compose` packages in it.
+- It starts Docker Engine there. The engine keeps running when Portreeve is closed, until you
+  stop it in Settings → Engines; containers with a restart policy come back with it.
+
+WSL 2 has to be there first. `wsl --install --no-distribution` installs it; that asks for
+administrator rights, and Windows may need a restart. A recent WSL is best: `wsl --update`.
+
+Portreeve reaches the engine through `wsl.exe`, so no network port is opened for it. Ports that
+containers publish are reachable at `localhost`, as WSL forwards them.
+
+The engine is Linux, so paths are Linux paths. Windows drives are under `/mnt`: a volume typed
+as `C:\data:/data` is mounted from `/mnt/c/data`, and a Compose file is run inside the
+distribution, from its own folder, so its relative paths work.
+
+To remove the engine with all its containers, images and volumes, stop it and run
+`wsl --unregister portreeve`.
+
+### Docker in your own distribution
+
+An engine in any WSL distribution that has docker installed and running can be added with a
+`wsl://` address:
+
+```toml
+[[engine]]
+name = "Ubuntu"
+kind = "docker"
+host = "wsl://Ubuntu"
+```
+
+Your user in that distribution has to be allowed to use docker.
+
+### Docker Desktop and Rancher Desktop
+
+Both serve the named pipe `npipe:////./pipe/docker_engine`, which the "Docker Engine" profile
+finds on its own.
 
 Colima does not run on Windows, and remote engines can be reached over `tcp://` but not yet
 `ssh://`.

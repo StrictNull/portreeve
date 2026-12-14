@@ -635,17 +635,18 @@ impl Portreeve {
                         .child(Button::new("retry").primary().label("Try again").on_click(
                             cx.listener(|this, _, window, cx| this.connect(None, true, window, cx)),
                         ))
-                        // Colima does not run on Windows.
-                        .when(!cfg!(windows), |d| {
-                            d.child(
-                                Button::new("install-docker-failed")
-                                    .label("Set up Colima")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.go(Page::Settings, window, cx);
-                                        this.request_install(window, cx);
-                                    })),
-                            )
-                        })
+                        .child(
+                            Button::new("install-docker-failed")
+                                .label(match crate::install::plan() {
+                                    crate::install::Plan::WslStart => "Start the WSL engine",
+                                    _ if cfg!(windows) => "Set up the WSL engine",
+                                    _ => "Set up Colima",
+                                })
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.go(Page::Settings, window, cx);
+                                    this.request_install(window, cx);
+                                })),
+                        )
                         .child(
                             Button::new("to-settings")
                                 .label("Engine settings")

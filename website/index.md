@@ -47,7 +47,8 @@ a real machine yet; reports are welcome.
 Portreeve is a desktop app for the containers on your own machine: an alternative to the
 Docker Desktop window that works with the engine you choose. It talks to Colima, Docker
 Engine, Moby (Rancher Desktop) and remote engines over the Docker Engine API, can run several
-of them side by side, and sets Colima up for you if you have no engine yet.
+of them side by side, and sets an engine up for you if you have none yet: Colima on macOS and
+Linux, Docker Engine in WSL on Windows.
 
 It is written in Rust with [GPUI](https://www.gpui.rs), so it opens instantly and stays light.
 There is nothing to host: no server, no container holding the Docker socket, no login and no

@@ -29,7 +29,7 @@ examples.
 ```toml
 [[engine]]
 name = "Docker Engine"
-kind = "docker"            # or "moby" / "colima" / "remote"
+kind = "docker"            # or "moby" / "colima" / "wsl" / "remote"
 # host = "unix:///var/run/docker.sock"   # omit to auto-discover
 ```
 

@@ -31,6 +31,8 @@ You need Rust 1.100 or newer (`rustup update stable`) and a container engine to 
 | `src/activity.rs` | Usage history, spike detection and explanations |
 | `src/migrate.rs` | Importing one engine's contents into another |
 | `src/install.rs` | Setting up Colima |
+| `src/wsl.rs` | Windows: Docker Engine in a WSL distribution |
+| `src/stdio.rs` | Reaching an engine through a process, as `wsl.exe` requires |
 | `src/config.rs` | The configuration file |
 
 ## Pull requests

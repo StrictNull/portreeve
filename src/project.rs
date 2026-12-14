@@ -188,30 +188,50 @@ pub async fn compose(
     action: ComposeAction,
     out: async_channel::Sender<String>,
 ) -> Result<()> {
+    // An engine in WSL has docker next to it, and sees paths as Linux does.
+    let distro = crate::wsl::distro(&endpoint).map(str::to_string);
     let name = if cfg!(windows) {
         "docker.exe"
     } else {
         "docker"
     };
-    let Some(docker) = crate::install::find(name) else {
-        bail!(
-            "The docker command was not found. Compose files are run by `docker compose`, which comes with Docker Desktop, or as the docker-compose-plugin package (Linux) or `brew install docker docker-compose` (macOS)."
-        );
+    let docker = match &distro {
+        Some(_) => None,
+        None => match crate::install::find(name) {
+            Some(docker) => Some(docker),
+            None => bail!(
+                "The docker command was not found. Compose files are run by `docker compose`, which comes with Docker Desktop, or as the docker-compose-plugin package (Linux) or `brew install docker docker-compose` (macOS)."
+            ),
+        },
     };
-    for args in compose_args(&file, &project, action) {
+    // Inside the distribution the file is named from its own folder, which
+    // needs no translating.
+    let named = match (&distro, file.file_name()) {
+        (Some(_), Some(name)) => PathBuf::from(name),
+        _ => file.clone(),
+    };
+    for args in compose_args(&named, &project, action) {
         let _ = out.send(format!("$ docker {}", args.join(" "))).await;
-        let mut command = tokio::process::Command::new(&docker);
+        let mut command = match (&distro, &docker) {
+            (Some(distro), _) => crate::wsl::docker_in(distro, file.parent()),
+            (None, Some(docker)) => {
+                let mut command = tokio::process::Command::new(docker);
+                command
+                    .env("PATH", crate::install::path_env())
+                    .envs(engine_env(&endpoint, cert_path.as_deref()));
+                if let Some(dir) = file.parent() {
+                    command.current_dir(dir);
+                }
+                command
+            }
+            (None, None) => unreachable!("docker was found above"),
+        };
         command
             .args(&args)
-            .env("PATH", crate::install::path_env())
-            .envs(engine_env(&endpoint, cert_path.as_deref()))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        if let Some(dir) = file.parent() {
-            command.current_dir(dir);
-        }
         #[cfg(windows)]
         command.creation_flags(0x0800_0000);
         let mut child = command.spawn().context("starting docker compose")?;

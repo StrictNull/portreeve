@@ -17,11 +17,17 @@ bytes = "1"
 dirs = "7.0.0"
 futures-util = "0.3.34"
 gpui-kit = "0.13.0"
+# HTTP over a process's standard input and output, for the engine inside WSL.
+# bollard builds both already.
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = "0.11"
 tar = { version = "0.4", default-features = false }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "sync", "process", "io-util", "fs"] }
 toml = "1.2.3"
+tower-service = "0.3"
 vt100 = "0.16"
 
 # Remote engines over SSH go through the system's OpenSSH client, which bollard

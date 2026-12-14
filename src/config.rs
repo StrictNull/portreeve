@@ -218,13 +218,8 @@ impl Default for Config {
 impl Default for General {
     fn default() -> Self {
         Self {
-            // Colima does not run on Windows.
-            default_engine: if cfg!(windows) {
-                "Docker Engine"
-            } else {
-                "Colima"
-            }
-            .into(),
+            // Colima does not run on Windows; the engine in WSL takes its place.
+            default_engine: if cfg!(windows) { "WSL" } else { "Colima" }.into(),
             auto_fallback: true,
             refresh_interval_ms: 5000,
             confirm_destructive: true,
@@ -266,12 +261,20 @@ pub fn default_engines() -> Vec<EngineProfile> {
     if cfg!(windows) {
         // Docker Desktop and Rancher Desktop serve the same named pipe there,
         // so one profile covers both.
-        return vec![EngineProfile {
-            name: "Docker Engine".into(),
-            kind: EngineKind::Docker,
-            host: None,
-            cert_path: None,
-        }];
+        return vec![
+            EngineProfile {
+                name: "WSL".into(),
+                kind: EngineKind::Wsl,
+                host: None,
+                cert_path: None,
+            },
+            EngineProfile {
+                name: "Docker Engine".into(),
+                kind: EngineKind::Docker,
+                host: None,
+                cert_path: None,
+            },
+        ];
     }
     vec![
         EngineProfile {
@@ -356,6 +359,15 @@ impl Config {
                 cert_path: None,
             });
         }
+        // Likewise on Windows, for configs written before the engine in WSL.
+        if cfg!(windows) && !self.engines.iter().any(|e| e.kind == EngineKind::Wsl) {
+            self.engines.push(EngineProfile {
+                name: "WSL".into(),
+                kind: EngineKind::Wsl,
+                host: None,
+                cert_path: None,
+            });
+        }
         self.general.refresh_interval_ms = self.general.refresh_interval_ms.max(500);
         self.logs.max_lines = self.logs.max_lines.max(100);
     }
@@ -367,7 +379,10 @@ impl Config {
         }
         let body = toml::to_string_pretty(self)?;
         let (remote, local) = if cfg!(windows) {
-            ("tcp://server:2376", "npipe:////./pipe/name")
+            (
+                "tcp://server:2376",
+                "npipe:////./pipe/name, wsl://distribution",
+            )
         } else {
             (
                 "ssh://user@server or tcp://server:2376",
@@ -376,7 +391,7 @@ impl Config {
         };
         let text = format!(
             "# Portreeve configuration. Edited by the app's Settings page; safe to edit by hand.\n\
-             # Engine kinds: \"docker\" (Docker Engine, the default), \"moby\", \"colima\" or \"remote\" (host = {remote}, optional cert_path).\n\
+             # Engine kinds: \"docker\" (Docker Engine, the default), \"moby\", \"colima\", \"wsl\" or \"remote\" (host = {remote}, optional cert_path).\n\
              # Set `host` on an engine ({local} or tcp://host:2375) to skip auto-discovery.\n\n{body}"
         );
         std::fs::write(path, text)?;

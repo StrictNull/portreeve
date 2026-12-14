@@ -57,8 +57,9 @@ This puts `portreeve.exe` in `%LOCALAPPDATA%\Programs\Portreeve` and adds it to 
 The Windows program is not signed, so a copy downloaded in a browser shows a SmartScreen
 warning. Choose More info, then Run anyway.
 
-Colima does not run on Windows, and remote engines can be reached over `tcp://` but not yet
-`ssh://`. See [Engines](/docs/engines#windows).
+Docker Desktop is not needed: Portreeve can set up Docker Engine in WSL for you. Colima does
+not run on Windows, and remote engines can be reached over `tcp://` but not yet `ssh://`. See
+[Engines](/docs/engines#windows).
 
 ## After installing
 

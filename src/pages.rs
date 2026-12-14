@@ -3230,11 +3230,12 @@ impl Portreeve {
             )
             .child(self.import_panel(cx))
             .when(
-                // Colima does not run on Windows, so there is nothing to set up there.
-                !cfg!(windows)
-                    && (cfg.engines.iter().any(|e| {
-                        e.kind == EngineKind::Colima && e.host.is_none() && !e.looks_available()
-                    }) || self.install.is_some()),
+                cfg.engines.iter().any(|e| {
+                    e.kind == crate::install::KIND
+                        && e.host.is_none()
+                        // The engine in WSL is also stopped from here.
+                        && (cfg!(windows) || !e.looks_available())
+                }) || self.install.is_some(),
                 |d| d.child(self.install_panel(cx)),
             )
             .child(self.setting(
@@ -3326,7 +3327,22 @@ impl Portreeve {
         let p = self.pal;
         let plan = install::plan();
         let running = self.install.as_ref().is_some_and(|i| i.running);
+        // Connected to the engine in WSL: all there is left to offer is stopping it.
+        let stops = self.connected_distro() == Some(crate::wsl::DISTRO);
         let (hint, label) = match plan {
+            _ if stops => (
+                "Running, and it keeps running when Portreeve is closed. Stopping it stops its containers; nothing is removed.",
+                "Stop the engine",
+            ),
+            Plan::WslSetup => (
+                "Not set up. Portreeve can create a small WSL distribution with Docker Engine in it, so that Docker Desktop is not needed.",
+                "Set up the engine",
+            ),
+            Plan::WslStart => ("Set up but not running.", "Start the engine"),
+            Plan::NeedsWsl => (
+                "Not set up. Windows Subsystem for Linux has to be turned on first.",
+                "How to turn it on",
+            ),
             Plan::Install => (
                 "Not installed. Portreeve can install it with Homebrew, alongside your other engines.",
                 "Install Colima",
@@ -3358,7 +3374,11 @@ impl Portreeve {
                             .flex_1()
                             .min_w_0()
                             .gap(px(2.))
-                            .child(div().child("Colima on this computer"))
+                            .child(div().child(if cfg!(windows) {
+                                "Docker Engine in WSL"
+                            } else {
+                                "Colima on this computer"
+                            }))
                             .child(div().text_size(px(12.)).text_color(p.faint).child(hint)),
                     )
                     .child(
@@ -3368,9 +3388,13 @@ impl Portreeve {
                             .icon(Icon::new(IconName::Download))
                             .label(label)
                             .loading(running)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.request_install(window, cx)),
-                            ),
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                if stops {
+                                    this.request_stop_engine(window, cx)
+                                } else {
+                                    this.request_install(window, cx)
+                                }
+                            })),
                     ),
             )
             .when_some(self.install.as_ref(), |d, install| {
@@ -3475,8 +3499,10 @@ impl Portreeve {
         if host.is_empty() {
             return;
         }
-        let remote =
-            !(host.starts_with("unix://") || host.starts_with("npipe://") || host.starts_with('/'));
+        let remote = !(host.starts_with("unix://")
+            || host.starts_with("npipe://")
+            || host.starts_with("wsl://")
+            || host.starts_with('/'));
         let (kind, base) = if remote {
             // Name a remote after its machine: ssh://deploy@build01:22 → build01.
             let machine = host

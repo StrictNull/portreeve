@@ -34,7 +34,8 @@ irm https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.ps1 |
 Portreeve is a desktop app for the containers on your own machine: an alternative to the
 Docker Desktop window that works with the engine you choose. It talks to Colima, Docker
 Engine, Moby (Rancher Desktop) and remote engines over the Docker Engine API, can run several
-of them side by side, and sets Colima up for you if you have no engine yet.
+of them side by side, and sets an engine up for you if you have none yet: Colima on macOS and
+Linux, Docker Engine in WSL on Windows.
 
 It is written in Rust with [GPUI](https://www.gpui.rs), so it opens instantly and stays light.
 There is nothing to host: no server, no container holding the Docker socket, no login and no
@@ -199,7 +200,7 @@ the bottom of the sidebar, or add more in Settings → Engines or the config fil
 
     [[engine]]
     name = "Docker Engine"
-    kind = "docker"            # or "moby" / "colima" / "remote"
+    kind = "docker"            # or "moby" / "colima" / "wsl" / "remote"
     # host = "unix:///var/run/docker.sock"   # omit to auto-discover
 
     [[engine]]
@@ -210,7 +211,16 @@ the bottom of the sidebar, or add more in Settings → Engines or the config fil
 
 Remote engines are never used as an automatic fallback.
 
-**Windows.** Docker Desktop and Rancher Desktop both serve the named pipe
+**Windows.** Docker Desktop is not needed: Settings → Engines offers to set up Docker Engine
+in WSL. Portreeve then creates a small WSL distribution of its own, named `portreeve` (Alpine
+Linux with its docker packages, in `%LOCALAPPDATA%\Portreeve\engine`), and starts and stops
+the engine in it. It needs WSL 2 (`wsl --install --no-distribution`, once), opens no network
+port, and keeps running when Portreeve is closed, until you stop it in Settings. Compose files
+are run inside the distribution, and a volume given as `C:\data:/data` is mounted from
+`/mnt/c/data`. Docker in a distribution of your own works too: add `wsl://Ubuntu` as an
+engine. `wsl --unregister portreeve` removes the engine with everything in it.
+
+Docker Desktop and Rancher Desktop both serve the named pipe
 `npipe:////./pipe/docker_engine`, which the "Docker Engine" profile finds on its own. Colima
 does not run on Windows, and remote engines can be reached over `tcp://` but not yet `ssh://`.
 

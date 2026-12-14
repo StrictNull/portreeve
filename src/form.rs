@@ -390,11 +390,18 @@ impl Portreeve {
     pub fn submit_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(docker) = self.docker() else { return };
         let timeout = self.cfg.general.stop_timeout_secs;
+        let in_wsl = self.connected_distro().is_some();
         let Some(form) = &mut self.form else { return };
         if form.busy() {
             return;
         }
-        let spec = form.spec(cx);
+        let mut spec = form.spec(cx);
+        if in_wsl {
+            // The engine lives in Linux, where C:\data is /mnt/c/data.
+            for volume in &mut spec.volumes {
+                *volume = crate::wsl::bind(volume);
+            }
+        }
         // Catch what cannot work before anything is touched.
         if let Err(err) = spec.apply(&mut Default::default()) {
             form.error = Some(format!("{err:#}").into());

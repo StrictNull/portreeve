@@ -1,18 +1,28 @@
-//! Setting up Colima, which runs Docker Engine inside a small Linux VM.
+//! Setting up an engine of Portreeve's own on this computer.
 //!
+//! macOS and Linux get Colima, which runs Docker Engine inside a small Linux VM.
 //! macOS: installed through Homebrew.
 //! Linux: through Homebrew when present; otherwise the official release
 //! binaries of Colima and Lima are placed in `~/.local`, with no root needed.
 //! QEMU, which Colima needs on Linux, must come from the distribution.
-//! Windows: Colima does not run there, and the app does not offer any of this.
+//! Windows: Colima does not run there; the engine lives in a WSL distribution
+//! instead, which `crate::wsl` creates and starts.
 
+use crate::engine::EngineKind;
 use anyhow::{Result, bail};
 use std::path::PathBuf;
 use std::process::Stdio;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
 const LINUX: bool = cfg!(target_os = "linux");
+
+/// The kind of engine that can be set up here.
+pub const KIND: EngineKind = if cfg!(windows) {
+    EngineKind::Wsl
+} else {
+    EngineKind::Colima
+};
 
 fn home() -> PathBuf {
     dirs::home_dir().unwrap_or_default()
@@ -97,10 +107,18 @@ pub enum Plan {
     NeedsHomebrew,
     /// Linux without QEMU: the user has to install it first (needs root).
     NeedsQemu,
+    /// Windows: create the WSL distribution with Docker Engine, then start it.
+    WslSetup,
+    /// Windows: the distribution is there; its engine only needs starting.
+    WslStart,
+    /// Windows without WSL: the user has to turn it on first (needs administrator rights).
+    NeedsWsl,
 }
 
 pub fn plan() -> Plan {
-    if find("colima").is_some() {
+    if cfg!(windows) {
+        crate::wsl::plan()
+    } else if find("colima").is_some() {
         Plan::Start
     } else if find("brew").is_some() {
         Plan::Install
@@ -122,6 +140,10 @@ pub fn blocker(plan: Plan) -> Option<String> {
         Plan::NeedsQemu => Some(format!(
             "Colima needs QEMU, which requires administrator rights to install. Run: {}",
             qemu_hint()
+        )),
+        Plan::NeedsWsl => Some(format!(
+            "Windows Subsystem for Linux is needed first. In a terminal, run: {} — it asks for administrator rights, and Windows may need a restart. If WSL is there but old, `wsl --update` is what it needs.",
+            crate::wsl::ENABLE
         )),
         _ => None,
     }
@@ -167,7 +189,8 @@ pub fn commands(plan: Plan) -> Vec<String> {
             start,
         ],
         Plan::Start => vec![start],
-        Plan::NeedsHomebrew | Plan::NeedsQemu => Vec::new(),
+        Plan::WslSetup | Plan::WslStart => crate::wsl::commands(plan),
+        Plan::NeedsHomebrew | Plan::NeedsQemu | Plan::NeedsWsl => Vec::new(),
     }
 }
 
@@ -177,44 +200,72 @@ async fn step(
     shown: &str,
     out: &async_channel::Sender<String>,
 ) -> Result<()> {
-    let _ = out.send(format!("$ {shown}")).await;
-    let mut child = Command::new(&program)
+    let mut command = Command::new(&program);
+    command
         .args(args)
         .env("PATH", path_env())
         .env("NONINTERACTIVE", "1")
-        .env("HOMEBREW_NO_ENV_HINTS", "1")
-        .stdin(Stdio::null())
+        .env("HOMEBREW_NO_ENV_HINTS", "1");
+    stream(command, None, shown, out).await
+}
+
+/// One line of what a command printed. `wsl.exe` writes its own messages as
+/// UTF-16 on older versions; dropping the zero bytes keeps those readable.
+fn printed(bytes: &[u8]) -> String {
+    let bytes: Vec<u8> = bytes.iter().copied().filter(|b| *b != 0).collect();
+    crate::util::clean_line(String::from_utf8_lossy(&bytes).trim_end_matches(['\r', '\n']))
+}
+
+/// Runs `command`, sending what it prints to `out` line by line. `input`, if
+/// given, is what it reads on its standard input.
+pub(crate) async fn stream(
+    mut command: Command,
+    input: Option<String>,
+    shown: &str,
+    out: &async_channel::Sender<String>,
+) -> Result<()> {
+    let _ = out.send(format!("$ {shown}")).await;
+    command
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()?;
-    let stdout = BufReader::new(child.stdout.take().expect("piped")).lines();
-    let stderr = BufReader::new(child.stderr.take().expect("piped")).lines();
-    let pump_out = {
+        .kill_on_drop(true);
+    // Without this a console window flashes up on Windows.
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    let mut child = command.spawn()?;
+    let stdin = child.stdin.take();
+    let feed = async move {
+        if let (Some(mut stdin), Some(input)) = (stdin, input) {
+            let _ = stdin.write_all(input.as_bytes()).await;
+            let _ = stdin.shutdown().await;
+        }
+    };
+    let pump = |reader: Option<Box<dyn tokio::io::AsyncRead + Unpin + Send>>| {
         let out = out.clone();
-        let mut lines = stdout;
         async move {
-            while let Ok(Some(line)) = lines.next_line().await {
-                let line = crate::util::clean_line(&line);
-                if !line.trim().is_empty() {
-                    let _ = out.send(line).await;
+            let Some(reader) = reader else { return };
+            let mut reader = BufReader::new(reader);
+            let mut line = Vec::new();
+            while let Ok(n) = reader.read_until(b'\n', &mut line).await {
+                if n == 0 {
+                    break;
                 }
+                let text = printed(&line);
+                if !text.trim().is_empty() {
+                    let _ = out.send(text).await;
+                }
+                line.clear();
             }
         }
     };
-    let pump_err = {
-        let out = out.clone();
-        let mut lines = stderr;
-        async move {
-            while let Ok(Some(line)) = lines.next_line().await {
-                let line = crate::util::clean_line(&line);
-                if !line.trim().is_empty() {
-                    let _ = out.send(line).await;
-                }
-            }
-        }
-    };
-    let (_, _, status) = tokio::join!(pump_out, pump_err, child.wait());
+    let stdout = child.stdout.take().map(|r| Box::new(r) as Box<_>);
+    let stderr = child.stderr.take().map(|r| Box::new(r) as Box<_>);
+    let (_, _, _, status) = tokio::join!(feed, pump(stdout), pump(stderr), child.wait());
     let status = status?;
     if !status.success() {
         bail!("`{shown}` failed ({status})");
@@ -222,10 +273,13 @@ async fn step(
     Ok(())
 }
 
-/// Installs (if needed) and starts Colima, streaming output to `out`.
+/// Installs (if needed) and starts the engine, streaming output to `out`.
 pub async fn run(plan: Plan, out: async_channel::Sender<String>) -> Result<()> {
     if let Some(reason) = blocker(plan) {
         bail!(reason);
+    }
+    if matches!(plan, Plan::WslSetup | Plan::WslStart) {
+        return crate::wsl::run(&out).await;
     }
     match plan {
         Plan::Install => {
@@ -280,5 +334,38 @@ mod tests {
             .unwrap_or(false);
         assert!(ok, "script does not parse:\n{script}");
         assert!(script.contains(&format!("colima-Linux-{}", arch())));
+    }
+
+    #[test]
+    fn reads_what_commands_print() {
+        assert_eq!(printed(b"Installing docker\r\n"), "Installing docker");
+        // UTF-16, as older versions of wsl.exe write.
+        let wide: Vec<u8> = "Import in progress\r\n"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        assert_eq!(printed(&wide), "Import in progress");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn streams_a_command_and_feeds_it() {
+        let (tx, rx) = async_channel::unbounded();
+        let mut command = Command::new("/bin/sh");
+        command.arg("-s");
+        let script = "echo one\necho two >&2\n".to_string();
+        stream(command, Some(script), "a script", &tx)
+            .await
+            .unwrap();
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", "exit 3"]);
+        assert!(stream(command, None, "failing", &tx).await.is_err());
+        drop(tx);
+        let mut lines = Vec::new();
+        while let Ok(line) = rx.recv().await {
+            lines.push(line);
+        }
+        lines.sort();
+        assert_eq!(lines, ["$ a script", "$ failing", "one", "two"]);
     }
 }
