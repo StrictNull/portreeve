@@ -2,7 +2,9 @@
 
 use anyhow::{Context as _, Result, bail};
 
-const LATEST: &str = "https://api.github.com/repos/mVabo/Portreeve/releases/latest";
+/// The page that sends a browser on to the latest release. Asked for instead
+/// of GitHub's API, which answers a whole network only sixty times an hour.
+const LATEST: &str = "https://github.com/mVabo/Portreeve/releases/latest";
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,16 +39,22 @@ pub fn newer(current: &str, latest: &str) -> bool {
     !b.is_empty() && (b > a || (b == a && early(current) && !early(latest)))
 }
 
-fn parse(json: &str) -> Result<Release> {
-    let value: serde_json::Value = serde_json::from_str(json).context("reading the answer")?;
-    let field = |key: &str| value.get(key).and_then(|v| v.as_str()).map(str::to_string);
-    let (Some(tag), Some(url)) = (field("tag_name"), field("html_url")) else {
-        bail!("the answer names no release");
-    };
-    Ok(Release {
-        version: tag.trim_start_matches('v').to_string(),
-        url,
-    })
+/// Reads where GitHub sent us: the address of the latest release, which ends
+/// in its tag.
+fn parse(headers: &str) -> Result<Release> {
+    let url = headers
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .find(|(name, _)| name.trim().eq_ignore_ascii_case("location"))
+        .map(|(_, value)| value.trim());
+    let tag = url.and_then(|url| url.split_once("/releases/tag/"));
+    match (url, tag) {
+        (Some(url), Some((_, tag))) if !tag.is_empty() => Ok(Release {
+            version: tag.trim_start_matches('v').to_string(),
+            url: url.to_string(),
+        }),
+        _ => bail!("GitHub named no release"),
+    }
 }
 
 /// Asks GitHub for the latest release. Nothing about this machine is sent.
@@ -54,8 +62,8 @@ fn parse(json: &str) -> Result<Release> {
 pub async fn latest() -> Result<Release> {
     let mut command = tokio::process::Command::new("curl");
     command
-        .args(["-fsSL", "--max-time", "15", "-A", "portreeve"])
-        .args(["-H", "Accept: application/vnd.github+json", LATEST])
+        // Only the headers: the answer is in where they point.
+        .args(["-fsS", "-I", "--max-time", "15", "-A", "portreeve", LATEST])
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);
     // Without this a console window flashes up on Windows.
@@ -99,14 +107,26 @@ mod tests {
 
     #[test]
     fn reads_a_release() {
-        let json = r#"{"tag_name":"v0.3.0","html_url":"https://example.test/v0.3.0","body":"…"}"#;
+        let headers = "HTTP/2 302 \r\nserver: github.com\r\nLocation: https://github.com/mVabo/Portreeve/releases/tag/v0.3.0\r\ncontent-length: 0\r\n\r\n";
         assert_eq!(
-            parse(json).unwrap(),
+            parse(headers).unwrap(),
             Release {
                 version: "0.3.0".into(),
-                url: "https://example.test/v0.3.0".into()
+                url: "https://github.com/mVabo/Portreeve/releases/tag/v0.3.0".into()
             }
         );
-        assert!(parse("{}").is_err());
+        // A repository without releases is sent to the empty list.
+        let none = "HTTP/2 302 \r\nlocation: https://github.com/mVabo/Portreeve/releases\r\n\r\n";
+        assert!(parse(none).is_err());
+        assert!(parse("HTTP/2 200 \r\n\r\n").is_err());
+    }
+
+    /// Asks GitHub itself: `cargo test update -- --ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn finds_the_latest_release() {
+        let release = latest().await.unwrap();
+        assert!(!numbers(&release.version).is_empty(), "{release:?}");
+        assert!(release.url.ends_with(&release.version));
     }
 }

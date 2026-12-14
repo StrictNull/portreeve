@@ -162,7 +162,7 @@ curl -fsSL -o "$HOME/.local/bin/colima" "https://github.com/abiosoft/colima/rele
 chmod +x "$HOME/.local/bin/colima"
 if ! command -v limactl >/dev/null 2>&1; then
   echo "Looking up the latest Lima release…"
-  version=$(curl -fsSL https://api.github.com/repos/lima-vm/lima/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' | head -n 1)
+  version=$(curl -fsSI https://github.com/lima-vm/lima/releases/latest | tr -d '\r' | sed -n 's#^[Ll]ocation: .*/releases/tag/v##p' | head -n 1)
   [ -n "$version" ] || {{ echo "could not determine the latest Lima version" >&2; exit 1; }}
   echo "Downloading Lima $version…"
   curl -fsSL "https://github.com/lima-vm/lima/releases/download/v$version/lima-$version-Linux-{arch}.tar.gz" | tar -xz -C "$HOME/.local"
