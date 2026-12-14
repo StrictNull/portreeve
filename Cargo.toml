@@ -1,6 +1,6 @@
 [package]
 name = "portreeve"
-version = "0.3.0"
+version = "0.4.0-rc.1"
 edition = "2024"
 description = "A fast, native container manager for Docker Engine, Moby and Colima"
 license = "GPL-3.0-only"
