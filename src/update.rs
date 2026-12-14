@@ -22,13 +22,19 @@ fn numbers(version: &str) -> Vec<u64> {
         .collect()
 }
 
-/// Whether `latest` is a later version than `current`.
+/// Whether a version is a pre-release, like 0.4.0-rc.1.
+fn early(version: &str) -> bool {
+    version.contains('-')
+}
+
+/// Whether `latest` is a later version than `current`. A pre-release comes
+/// before the release it leads up to.
 pub fn newer(current: &str, latest: &str) -> bool {
     let (mut a, mut b) = (numbers(current), numbers(latest));
     let len = a.len().max(b.len());
     a.resize(len, 0);
     b.resize(len, 0);
-    !b.is_empty() && b > a
+    !b.is_empty() && (b > a || (b == a && early(current) && !early(latest)))
 }
 
 fn parse(json: &str) -> Result<Release> {
@@ -84,6 +90,11 @@ mod tests {
         assert!(!newer("0.3.0", "0.3.0"));
         assert!(!newer("0.3.0", "0.2.9"));
         assert!(!newer("1.0.0", "nonsense"));
+        assert!(newer("0.4.0-rc.1", "0.4.0"));
+        assert!(newer("0.4.0-rc.1", "0.4.1"));
+        assert!(!newer("0.4.0-rc.1", "0.3.0"));
+        assert!(!newer("0.4.0", "0.4.0-rc.2"));
+        assert!(!newer("0.4.0-rc.1", "0.4.0-rc.1"));
     }
 
     #[test]

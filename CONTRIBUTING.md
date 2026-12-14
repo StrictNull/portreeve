@@ -57,3 +57,7 @@ tag of the same number:
 The Release workflow builds the macOS app (universal), the Linux archives (x86_64 and
 aarch64) and the Windows archive (x86_64), and publishes them with their checksums.
 `scripts/install.sh` and `scripts/install.ps1` always fetch the latest release.
+
+A tag with a suffix, such as `v0.4.0-rc.1` (with `0.4.0-rc.1` in `Cargo.toml`), is published as
+a pre-release: it has the same downloads, but the install scripts and the update check pass
+it by.

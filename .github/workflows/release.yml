@@ -1,6 +1,7 @@
 name: Release
 
 # Push a tag like v0.1.0 to build the downloads and publish a release.
+# A tag with a suffix, like v0.4.0-rc.1, is published as a pre-release.
 on:
   push:
     tags: ["v*"]
@@ -94,5 +95,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes \
+          # A tag with a suffix, like v0.4.0-rc.1, is a pre-release: published,
+          # but never the latest, which is what the install scripts fetch.
+          case "$TAG" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes $pre \
             Portreeve-macos.zip portreeve-linux-*.tar.gz portreeve-windows-*.zip SHA256SUMS
