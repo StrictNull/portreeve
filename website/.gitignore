@@ -5,6 +5,8 @@ node_modules
 # Copied from the repository by scripts/copy-assets.mjs
 public/logo.png
 public/screenshots
+public/install.sh
+public/install.ps1
 
 # Written by the Cloudflare CLI
 .cloudflare/

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the latest release of Portreeve.
 #
-#   curl -fsSL https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.sh | sh
+#   curl -fsSL https://portreeve.sh | sh
 #
 # macOS: /Applications/Portreeve.app (or ~/Applications if that is not writable).
 # Linux: ~/.local/bin/portreeve, with a menu entry and icon under ~/.local/share.

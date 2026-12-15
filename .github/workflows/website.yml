@@ -9,12 +9,16 @@ on:
       - 'website/**'
       - 'docs/screenshots/**'
       - 'assets/logo.png'
+      - 'scripts/install.sh'
+      - 'scripts/install.ps1'
       - '.github/workflows/website.yml'
   pull_request:
     paths:
       - 'website/**'
       - 'docs/screenshots/**'
       - 'assets/logo.png'
+      - 'scripts/install.sh'
+      - 'scripts/install.ps1'
       - '.github/workflows/website.yml'
   workflow_dispatch:
 

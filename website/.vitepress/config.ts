@@ -20,6 +20,7 @@ export default defineConfig({
   base,
   cleanUrls: true,
   lastUpdated: false,
+  sitemap: { hostname: 'https://portreeve.app' },
 
   head: [['link', { rel: 'icon', type: 'image/png', href: `${base}logo.png` }]],
 

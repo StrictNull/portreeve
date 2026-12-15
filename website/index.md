@@ -26,13 +26,13 @@ hero:
 macOS and Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.sh | sh
+curl -fsSL https://portreeve.sh | sh
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.ps1 | iex
+irm https://portreeve.sh/ps | iex
 ```
 
 Run the same command again to update. You can also download the files from the

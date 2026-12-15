@@ -1,6 +1,6 @@
 # Installs the latest release of Portreeve on Windows.
 #
-#   irm https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.ps1 | iex
+#   irm https://portreeve.sh/ps | iex
 #
 # Puts portreeve.exe in %LOCALAPPDATA%\Programs\Portreeve and adds it to the Start menu.
 $ErrorActionPreference = 'Stop'

@@ -10,11 +10,11 @@
 <br />
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.sh | sh
+curl -fsSL https://portreeve.sh | sh
 ```
 
 ```powershell
-irm https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.ps1 | iex
+irm https://portreeve.sh/ps | iex
 ```
 
 <div align="center">

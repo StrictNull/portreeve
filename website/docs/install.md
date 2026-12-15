@@ -13,7 +13,7 @@ a real machine yet; [reports](https://github.com/mVabo/Portreeve/issues) are wel
 Apple silicon and Intel.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.sh | sh
+curl -fsSL https://portreeve.sh | sh
 ```
 
 This installs `Portreeve.app` into `/Applications`. Run it again to update.
@@ -34,7 +34,7 @@ The install command does not need this.
 x86_64 and aarch64.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.sh | sh
+curl -fsSL https://portreeve.sh | sh
 ```
 
 This installs `~/.local/bin/portreeve` with a menu entry. Run it again to update.
@@ -47,7 +47,7 @@ which is usually `libxkbcommon-x11`.
 x86_64. In PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/mVabo/Portreeve/main/scripts/install.ps1 | iex
+irm https://portreeve.sh/ps | iex
 ```
 
 This puts `portreeve.exe` in `%LOCALAPPDATA%\Programs\Portreeve` and adds it to the Start menu.
