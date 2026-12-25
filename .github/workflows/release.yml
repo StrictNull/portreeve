@@ -28,7 +28,7 @@ jobs:
             target/x86_64-apple-darwin/release/portreeve
           PORTREEVE_BIN=target/portreeve-universal ./scripts/bundle.sh
           ditto -c -k --keepParent target/Portreeve.app Portreeve-macos.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: Portreeve-macos.zip
@@ -57,7 +57,7 @@ jobs:
           cp assets/logo.png "$dir/portreeve.png"
           cp assets/portreeve.desktop "$dir/"
           tar -czf "$dir.tar.gz" "$dir"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
           path: portreeve-linux-${{ matrix.arch }}.tar.gz
@@ -76,7 +76,7 @@ jobs:
           New-Item -ItemType Directory $dir | Out-Null
           Copy-Item target/release/portreeve.exe, LICENSE $dir
           Compress-Archive -Path $dir -DestinationPath "$dir.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64
           path: portreeve-windows-x86_64.zip
