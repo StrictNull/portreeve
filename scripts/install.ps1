@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$base = 'https://github.com/mVabo/Portreeve/releases/latest/download'
+$base = 'https://github.com/StrictNull/Portreeve/releases/latest/download'
 $name = 'portreeve-windows-x86_64'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "portreeve-$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $tmp | Out-Null

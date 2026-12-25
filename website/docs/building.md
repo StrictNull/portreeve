@@ -10,7 +10,7 @@
 ## Build and run
 
 ```sh
-git clone https://github.com/mVabo/Portreeve.git
+git clone https://github.com/StrictNull/Portreeve.git
 cd Portreeve
 
 cargo run --release              # the app
@@ -30,7 +30,7 @@ System Settings → Privacy & Security on first launch.
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. See
-[CONTRIBUTING.md](https://github.com/mVabo/Portreeve/blob/main/CONTRIBUTING.md) for where things
+[CONTRIBUTING.md](https://github.com/StrictNull/Portreeve/blob/main/CONTRIBUTING.md) for where things
 live in the source and what a pull request should include. Security problems should be reported
 privately, as described in
-[SECURITY.md](https://github.com/mVabo/Portreeve/blob/main/SECURITY.md).
+[SECURITY.md](https://github.com/StrictNull/Portreeve/blob/main/SECURITY.md).

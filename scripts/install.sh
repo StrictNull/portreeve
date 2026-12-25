@@ -6,7 +6,7 @@
 # macOS: /Applications/Portreeve.app (or ~/Applications if that is not writable).
 # Linux: ~/.local/bin/portreeve, with a menu entry and icon under ~/.local/share.
 set -eu
-base=https://github.com/mVabo/Portreeve/releases/latest/download
+base=https://github.com/StrictNull/Portreeve/releases/latest/download
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

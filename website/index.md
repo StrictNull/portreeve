@@ -16,7 +16,7 @@ hero:
       link: /docs/install
     - theme: alt
       text: GitHub
-      link: https://github.com/mVabo/Portreeve
+      link: https://github.com/StrictNull/Portreeve
 ---
 
 <p class="origin"><em>A portreeve was the official who ran a medieval English port town, keeping watch over everything that came and went. This one does the same for your containers.</em></p>
@@ -36,7 +36,7 @@ irm https://portreeve.sh/ps | iex
 ```
 
 Run the same command again to update. You can also download the files from the
-[Releases](https://github.com/mVabo/Portreeve/releases/latest) page; the
+[Releases](https://github.com/StrictNull/Portreeve/releases/latest) page; the
 [install guide](/docs/install) says what to expect on each system.
 
 Developed and tested on macOS. Linux and Windows support is written but has not been tried on
