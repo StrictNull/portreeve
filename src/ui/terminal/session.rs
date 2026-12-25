@@ -151,7 +151,8 @@ mod tests {
             tx.send(ToShell::Data(b"echo marker-$((6*7)); exit 3\r".to_vec()))
                 .await
                 .unwrap();
-            let mut parser = vt100::Parser::new(24, 80, 0);
+            let mut parser =
+                vt100::Parser::new(vt100::Parser::DEFAULT_ROWS, vt100::Parser::DEFAULT_COLS, 0);
             let mut ending = String::new();
             while let Ok(message) = rx.recv().await {
                 match message {

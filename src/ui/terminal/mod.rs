@@ -13,6 +13,7 @@ use crate::engine::StreamHandle;
 use bollard::Docker;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::num::NonZeroU16;
 use std::ops::Range;
 use std::time::Duration;
 
@@ -81,7 +82,11 @@ impl TerminalView {
             }
         });
         Self {
-            parser: vt100::Parser::new(rows, cols, SCROLLBACK),
+            parser: vt100::Parser::new(
+                NonZeroU16::new(rows).unwrap_or(vt100::Parser::DEFAULT_ROWS),
+                NonZeroU16::new(cols).unwrap_or(vt100::Parser::DEFAULT_COLS),
+                SCROLLBACK,
+            ),
             focus: cx.focus_handle(),
             closed: None,
             pal,
@@ -107,10 +112,13 @@ impl TerminalView {
 
     /// Makes the emulator and the shell agree with the room there is.
     fn fit(&mut self, rows: u16, cols: u16, cx: &mut Context<Self>) {
-        if rows < 2 || cols < 10 || self.parser.screen().size() == (rows, cols) {
+        let (Some(high), Some(wide)) = (NonZeroU16::new(rows), NonZeroU16::new(cols)) else {
+            return;
+        };
+        if rows < 2 || cols < 10 || self.parser.screen().size() == (high, wide) {
             return;
         }
-        self.parser.screen_mut().set_size(rows, cols);
+        self.parser.screen_mut().set_size(high, wide);
         let _ = self.tx.try_send(ToShell::Resize { rows, cols });
         cx.notify();
     }
@@ -190,6 +198,7 @@ impl TerminalView {
         let p = self.pal;
         let screen = self.parser.screen();
         let (rows, cols) = screen.size();
+        let (rows, cols) = (rows.get(), cols.get());
         let mut out = Vec::with_capacity(rows as usize);
         for row in 0..rows {
             let mut line: Vec<Run> = Vec::new();

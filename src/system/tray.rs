@@ -184,8 +184,7 @@ mod imp {
             return;
         }
         let built = TrayIconBuilder::new()
-            .with_icon(glyph())
-            .with_icon_as_template(true)
+            .with_icon_templated(glyph())
             .with_tooltip("Portreeve")
             .build();
         let Ok(icon) = built else {
