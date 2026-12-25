@@ -17,7 +17,7 @@ bollard = { version = "0.22", features = ["ssl"] }
 bytes = "1"
 dirs = "7.0.0"
 futures-util = "0.3.34"
-gpui-kit = "0.13.0"
+gpui-kit = "1.1.0"
 # HTTP over a process's standard input and output, for the engine inside WSL.
 # bollard builds both already.
 hyper = { version = "1", features = ["client", "http1"] }
