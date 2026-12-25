@@ -183,11 +183,13 @@ mod imp {
         if cx.has_global::<Tray>() {
             return;
         }
-        let built = TrayIconBuilder::new()
-            .with_icon_templated(glyph())
-            .with_tooltip("Portreeve")
-            .build();
-        let Ok(icon) = built else {
+        let builder = TrayIconBuilder::new().with_tooltip("Portreeve");
+        // The menu bar of macOS colours the icon itself, to match light and dark.
+        #[cfg(target_os = "macos")]
+        let builder = builder.with_icon_templated(glyph());
+        #[cfg(windows)]
+        let builder = builder.with_icon(glyph());
+        let Ok(icon) = builder.build() else {
             return;
         };
         cx.set_global(Tray { icon, shown: None });
