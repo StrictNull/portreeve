@@ -2,13 +2,183 @@
 
 use crate::app::*;
 use crate::engine::{EngineKind, EngineProfile};
+use crate::pages::parts::section;
+use crate::ui::widgets::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::Input;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 impl Portreeve {
+    pub(super) fn settings_engines(&self, cx: &mut Context<Self>) -> Div {
+        let p = self.pal;
+        let cfg = &self.cfg;
+        section("Engines", &p)
+            .child(
+                div()
+                    .pb(px(6.))
+                    .text_size(px(12.))
+                    .text_color(p.faint)
+                    .child("Docker Engine, Moby and Colima share one API. Each profile looks in the usual places for its kind unless you give it an endpoint."),
+            )
+            .children((0..cfg.engines.len()).map(|ix| self.engine_row(ix, cx)))
+            .child(
+                h_flex()
+                    .pt(px(10.))
+                    .gap(px(8.))
+                    .border_t_1()
+                    .border_color(p.border.opacity(0.6))
+                    .child(div().flex_1().child(Input::new(&self.host_input).small()))
+                    .child(
+                        Button::new("add-engine")
+                            .small()
+                            .icon(Icon::new(IconName::Plus))
+                            .label("Add engine")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.add_engine(window, cx)
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .pt(px(6.))
+                    .pb(px(4.))
+                    .text_size(px(12.))
+                    .text_color(p.faint)
+                    .child(if cfg!(windows) {
+                        "Remote engines: tcp://server:2375 is unencrypted; for TLS add cert_path to the profile in the config file."
+                    } else {
+                        "Remote engines: ssh://user@server uses your SSH keys, like the docker CLI. tcp://server:2375 is unencrypted; for TLS add cert_path to the profile in the config file."
+                    }),
+            )
+            .child(self.import_panel(cx))
+            .when(
+                cfg.engines.iter().any(|e| {
+                    e.kind == crate::engine::install::KIND
+                        && e.host.is_none()
+                        // The engine in WSL is also stopped from here.
+                        && (cfg!(windows) || !e.looks_available())
+                }) || self.install.is_some(),
+                |d| d.child(self.install_panel(cx)),
+            )
+            .child(self.setting(
+                "Fall back automatically",
+                "If the default engine is not running, connect to the next one that is.",
+                self.toggle(
+                    "fallback",
+                    cfg.general.auto_fallback,
+                    |c, v| c.general.auto_fallback = v,
+                    cx,
+                ),
+            ))
+    }
+
+    /// One engine profile: what it is, whether it answers, and connecting to it.
+    fn engine_row(&self, ix: usize, cx: &mut Context<Self>) -> Div {
+        let p = self.pal;
+        let cfg = &self.cfg;
+        let profile = &cfg.engines[ix];
+        let connected = self.connected_profile().map(str::to_string);
+        let connecting = match &self.conn {
+            ConnState::Connecting(name) => Some(name.clone()),
+            _ => None,
+        };
+
+        let is_default = profile.name == cfg.general.default_engine;
+        let is_connected = connected.as_deref() == Some(profile.name.as_str());
+        let name = profile.name.clone();
+        let default_name = profile.name.clone();
+        let custom = profile.host.is_some();
+        let status = if is_connected {
+            pill("Connected", p.green)
+        } else if profile.kind == EngineKind::Remote {
+            pill("Remote", p.blue)
+        } else if profile.looks_available() {
+            pill("Available", p.blue)
+        } else {
+            pill("Not found", p.faint)
+        };
+        h_flex()
+            .py(px(10.))
+            .gap(px(10.))
+            .border_t_1()
+            .border_color(p.border.opacity(0.6))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(3.))
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(profile.name.clone()),
+                            )
+                            .child(tag(profile.kind.label(), &p))
+                            .when(is_default, |d| d.child(tag("default", &p))),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(12.))
+                            .text_color(p.faint)
+                            .child(match &profile.host {
+                                Some(h) => h.clone(),
+                                None => format!(
+                                    "Auto-discover · {} locations",
+                                    profile.candidates().len()
+                                ),
+                            }),
+                    ),
+            )
+            .child(status)
+            .when(!is_default, |d| {
+                d.child(
+                    Button::new(("eng-default", ix))
+                        .small()
+                        .ghost()
+                        .label("Make default")
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.set_cfg(
+                                |c| c.general.default_engine = default_name.clone(),
+                                window,
+                                cx,
+                            )
+                        })),
+                )
+            })
+            .when(custom && !is_connected, |d| {
+                d.child(
+                    icon_button(("eng-rm", ix), IconName::Trash, "Remove profile").on_click(
+                        cx.listener(move |this, _, window, cx| {
+                            this.set_cfg(
+                                |c| {
+                                    if ix < c.engines.len() {
+                                        c.engines.remove(ix);
+                                    }
+                                },
+                                window,
+                                cx,
+                            )
+                        }),
+                    ),
+                )
+            })
+            .child(
+                Button::new(("eng-connect", ix))
+                    .small()
+                    .label(if is_connected { "Reconnect" } else { "Connect" })
+                    .loading(connecting.as_deref() == Some(profile.name.as_str()))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.connect(Some(name.clone()), false, window, cx)
+                    })),
+            )
+    }
+
     /// Offer to install or start Docker Engine, with live output while it runs.
     pub(super) fn install_panel(&self, cx: &mut Context<Self>) -> Div {
         use crate::engine::install::{self, Plan};

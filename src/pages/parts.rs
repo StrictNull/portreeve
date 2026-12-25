@@ -1,6 +1,7 @@
 //! Parts that several pages use.
 
 use crate::app::*;
+use crate::ui::widgets::card;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -10,6 +11,14 @@ pub(crate) fn section_title(title: &'static str) -> Div {
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
         .child(title)
+}
+
+/// A card with a title, as the settings and the run form are made of.
+pub(crate) fn section(title: &'static str, p: &Pal) -> Div {
+    card(p)
+        .px(px(18.))
+        .py(px(12.))
+        .child(div().pb(px(4.)).child(section_title(title)))
 }
 
 pub(super) fn bar(fraction: f64, color: Hsla, p: &Pal) -> Div {
