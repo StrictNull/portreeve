@@ -12,7 +12,7 @@ portreeve --probe
 ```
 
 This is the quickest way to check which engines Portreeve can reach. Its output is also worth
-including in a [bug report](https://github.com/mVabo/Portreeve/issues).
+including in a [bug report](https://github.com/StrictNull/Portreeve/issues).
 
 ## `--import` {#import}
 

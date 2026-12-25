@@ -3,7 +3,7 @@
   <h1>Portreeve</h1>
   <p>A fast, native container manager for Docker Engine, Moby and Colima.</p>
   <p><em>A portreeve was the official who ran a medieval English port town, keeping watch over everything that came and went. This one does the same for your containers.</em></p>
-  <a href="https://github.com/mVabo/Portreeve/actions/workflows/ci.yml"><img src="https://github.com/mVabo/Portreeve/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/StrictNull/Portreeve/actions/workflows/ci.yml"><img src="https://github.com/StrictNull/Portreeve/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL 3.0" /></a>
 </div>
 
@@ -18,7 +18,7 @@ irm https://portreeve.sh/ps | iex
 ```
 
 <div align="center">
-  macOS and Linux · Windows (PowerShell) · or download from <a href="https://github.com/mVabo/Portreeve/releases/latest">Releases</a>
+  macOS and Linux · Windows (PowerShell) · or download from <a href="https://github.com/StrictNull/Portreeve/releases/latest">Releases</a>
 </div>
 
 <br />
@@ -173,7 +173,7 @@ On Windows (x86_64), the PowerShell command puts `portreeve.exe` in
 `%LOCALAPPDATA%\Programs\Portreeve` and adds it to the Start menu.
 
 You can also take the files from the
-[Releases](https://github.com/mVabo/Portreeve/releases/latest) page. The macOS app is not
+[Releases](https://github.com/StrictNull/Portreeve/releases/latest) page. The macOS app is not
 notarised by Apple, so a copy downloaded in a browser has to be allowed once: right-click the
 app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Portreeve.app`. The
 install command does not need this. The Windows program is not signed either, so a copy

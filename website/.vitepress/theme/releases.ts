@@ -1,5 +1,5 @@
 export const releaseUrl = (tag: string) =>
-  `https://github.com/mVabo/Portreeve/releases/tag/${tag}`
+  `https://github.com/StrictNull/Portreeve/releases/tag/${tag}`
 
 // "12 December 2026". The time zone is fixed so that the server-rendered page
 // and the browser agree on the day.

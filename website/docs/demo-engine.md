@@ -7,7 +7,7 @@ It runs as one container on your current engine, so Docker Engine, Rancher Deskt
 has to be running. The script is in the repository, so clone it first:
 
 ```sh
-git clone https://github.com/mVabo/Portreeve.git
+git clone https://github.com/StrictNull/Portreeve.git
 cd Portreeve
 ```
 

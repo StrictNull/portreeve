@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
 import { compareVersions } from './versions'
 
-const repo = 'https://github.com/mVabo/Portreeve'
+const repo = 'https://github.com/StrictNull/Portreeve'
 const base = '/'
 
 // One sidebar entry per file in releases/, newest first. The releases index

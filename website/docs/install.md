@@ -1,11 +1,11 @@
 # Install
 
 Portreeve runs on macOS, Linux and Windows. Each install command fetches the latest release;
-the same files are on the [Releases](https://github.com/mVabo/Portreeve/releases/latest) page.
+the same files are on the [Releases](https://github.com/StrictNull/Portreeve/releases/latest) page.
 
 ::: warning Tested on macOS
 Developed and tested on macOS. Linux and Windows support is written but has not been tried on
-a real machine yet; [reports](https://github.com/mVabo/Portreeve/issues) are welcome.
+a real machine yet; [reports](https://github.com/StrictNull/Portreeve/issues) are welcome.
 :::
 
 ## macOS

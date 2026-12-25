@@ -5,7 +5,7 @@
 // 2. Set `date` (YYYY-MM-DD) and `summary` (one line, shown in the list) in
 //    the frontmatter, change the heading to the new tag, and write the notes
 //    below it. Keep the `<ReleaseMeta />` line: it prints the date and the
-//    link to https://github.com/mVabo/Portreeve/releases/tag/<tag>.
+//    link to https://github.com/StrictNull/Portreeve/releases/tag/<tag>.
 //
 // That is all. The list on /releases/ is built from these files by this
 // loader, and the sidebar by .vitepress/config.ts, both newest first. A dev
