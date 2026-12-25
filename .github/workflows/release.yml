@@ -86,7 +86,7 @@ jobs:
     needs: [macos, linux, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
       - run: shasum -a 256 Portreeve-macos.zip portreeve-linux-*.tar.gz portreeve-windows-*.zip > SHA256SUMS
