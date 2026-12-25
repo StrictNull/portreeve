@@ -5,24 +5,10 @@ mod activity;
 mod app;
 mod config;
 mod engine;
-mod files;
-mod form;
-mod install;
-mod migrate;
-mod notify;
 mod pages;
-mod palette;
-mod project;
-mod shell;
-mod shots;
-mod spec;
-mod stdio;
-mod terminal;
-mod topology;
-mod tray;
-mod update;
+mod system;
+mod ui;
 mod util;
-mod wsl;
 
 use app::*;
 use gpui_kit::component::TitleBar;
@@ -96,7 +82,8 @@ fn import(args: &[String]) -> anyhow::Result<()> {
                 println!("{line}");
             }
         });
-        let result = migrate::import_all(src.docker.clone(), dst.docker.clone(), only, tx).await;
+        let result =
+            engine::migrate::import_all(src.docker.clone(), dst.docker.clone(), only, tx).await;
         let _ = printer.await;
         result.map(|_| ())
     })
@@ -137,27 +124,27 @@ fn main() -> anyhow::Result<()> {
         .position(|a| a == "--shots")
         .and_then(|at| args.get(at + 1))
     {
-        let _ = shots::DIR.set(dir.into());
+        let _ = system::shots::DIR.set(dir.into());
         if let Some(scenes) = args
             .iter()
             .position(|a| a == "--scenes")
             .and_then(|at| args.get(at + 1))
         {
-            let _ = shots::SCENES.set(scenes.split(',').map(str::to_string).collect());
+            let _ = system::shots::SCENES.set(scenes.split(',').map(str::to_string).collect());
         }
         if let Some(image) = args
             .iter()
             .position(|a| a == "--backdrop")
             .and_then(|at| args.get(at + 1))
         {
-            let _ = shots::BACKDROP.set(image.into());
+            let _ = system::shots::BACKDROP.set(image.into());
         }
         if let Some(image) = args
             .iter()
             .position(|a| a == "--backdrop-blur")
             .and_then(|at| args.get(at + 1))
         {
-            let _ = shots::BACKDROP_BLUR.set(image.into());
+            let _ = system::shots::BACKDROP_BLUR.set(image.into());
         }
     }
     if let Some(at) = args.iter().position(|a| a == "--import") {
@@ -205,7 +192,7 @@ fn main() -> anyhow::Result<()> {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
                     // Pictures for the README get a little more room.
-                    if shots::DIR.get().is_some() {
+                    if system::shots::DIR.get().is_some() {
                         size(px(1440.), px(900.))
                     } else {
                         size(px(1280.), px(800.))
@@ -217,9 +204,9 @@ fn main() -> anyhow::Result<()> {
             };
             // Pictures show the window on a backdrop (`--backdrop <image>`, e.g.
             // the desktop wallpaper), with a margin around it.
-            if let Some(image) = shots::BACKDROP.get() {
+            if let Some(image) = system::shots::BACKDROP.get() {
                 // A little larger than the pictured area, so its own edge never shows.
-                let margin = px(shots::MARGIN * 2. + 60.);
+                let margin = px(system::shots::MARGIN * 2. + 60.);
                 let backdrop = WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                         None,
@@ -231,10 +218,10 @@ fn main() -> anyhow::Result<()> {
                 };
                 let image = image.clone();
                 gpui_kit::open_window(backdrop, cx, |_, cx| {
-                    cx.new(|_| shots::Backdrop {
+                    cx.new(|_| system::shots::Backdrop {
                         image,
-                        blurred: shots::BACKDROP_BLUR.get().cloned(),
-                        inset: shots::MARGIN + 30.,
+                        blurred: system::shots::BACKDROP_BLUR.get().cloned(),
+                        inset: system::shots::MARGIN + 30.,
                         main: (1440., 900.),
                     })
                 })

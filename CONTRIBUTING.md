@@ -21,19 +21,21 @@ You need Rust 1.100 or newer (`rustup update stable`) and a container engine to 
 
 ## Where things live
 
-| File | What it holds |
+| Folder | What it holds |
 | --- | --- |
-| `src/engine.rs` | Everything that talks to the Engine API: discovery, snapshots, operations, streams |
-| `src/app.rs` | Application state, theme, connecting, actions |
-| `src/shell.rs` | Window frame: sidebar, top bar, shared widgets |
-| `src/pages.rs` | Dashboard, Containers, Kubernetes, Images, Volumes, Networks, Settings |
-| `src/topology.rs` | The Topology canvas and its layout |
+| `src/app/` | The application's state, and what changes it: connecting, refreshing, actions |
+| `src/engine/` | Everything that talks to an engine: finding it, snapshots, operations, streams, files, compose |
+| `src/engine/spec/` | What a container is made of: the run form's fields, and creating or replacing it |
+| `src/engine/install.rs`, `src/engine/wsl/` | Setting up an engine: Colima, or Docker Engine in a WSL distribution |
+| `src/pages/` | The pages in the main area, each in a file or folder of its own name |
+| `src/ui/` | The window around them: sidebar, top bar, command palette, terminal, shared widgets |
+| `src/system/` | Outside the window: tray icon, notifications, updates, pictures for the README |
 | `src/activity.rs` | Usage history, spike detection and explanations |
-| `src/migrate.rs` | Importing one engine's contents into another |
-| `src/install.rs` | Setting up Colima |
-| `src/wsl.rs` | Windows: Docker Engine in a WSL distribution |
-| `src/stdio.rs` | Reaching an engine through a process, as `wsl.exe` requires |
 | `src/config.rs` | The configuration file |
+
+Code that talks to an engine knows nothing about the window, and pages reach the engine through
+`src/app/`. A file that passes about 500 lines, or a function that passes about 200, is usually
+ready to be split.
 
 ## Pull requests
 
